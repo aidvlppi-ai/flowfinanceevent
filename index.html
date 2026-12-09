@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Penjejak Acara & Tuntutan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+        /* Custom scrollbar untuk keselesaan visual */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(239, 68, 68, 0.8); }
+            50% { border-color: rgba(239, 68, 68, 0.2); }
+        }
+        .urgent-pulse {
+            animation: pulse-border 2s infinite;
+        }
+        /* Sembunyikan scrollbar pada bar filter untuk skrin telefon */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col w-full">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm w-full">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4">
+            <div class="flex items-center justify-between gap-3">
+                <!-- Logo & Tajuk -->
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div class="bg-indigo-600 text-white p-2 sm:p-2.5 rounded-xl shadow-md shadow-indigo-200 shrink-0">
+                        <i data-lucide="calendar-check-2" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-xl font-bold text-slate-900 tracking-tight truncate">EventFlow & Tuntutan</h1>
+                        <p class="text-[11px] sm:text-xs text-slate-500 truncate">Penjejak Kertas Kerja hingga Selesai Tuntutan</p>
+                    </div>
+                </div>
+                <!-- Kawalan Cloud & Butang Pantas -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="openSettingsModal()" id="cloudStatusBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition" title="Tetapan Google Sheets & Google Drive">
+                        <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span class="hidden md:inline" id="cloudStatusText">Simpanan Tempatan</span>
+                        <i data-lucide="cloud-cog" class="w-4 h-4 text-indigo-600"></i>
+                    </button>
+
+                    <button onclick="syncFromGoogleSheet(true)" id="syncNowBtn" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 transition" title="Muat Semula Data dari Google Sheet">
+                        <i data-lucide="refresh-cw" class="w-4 h-4" id="syncIcon"></i>
+                        <span class="hidden md:inline">Segerak</span>
+                    </button>
+
+                    <!-- Butang Pantas untuk Telefon Pintar -->
+                    <button onclick="openModal()" class="sm:hidden inline-flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-sm transition active:scale-95">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Daftar</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+
+        <!-- Pusat Notifikasi Pintar (Trigger Automatik) -->
+        <section id="notificationCenter" class="space-y-3 hidden">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5 shrink-0">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                    </span>
+                    <span class="truncate">Peringatan & Notifikasi Automatik</span>
+                </h2>
+                <span id="notifCountBadge" class="text-[11px] sm:text-xs font-semibold bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full shrink-0">0 Amaran</span>
+            </div>
+            <div id="notificationList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Notifikasi akan dijana di sini melalui JS -->
+            </div>
+        </section>
+
+        <!-- Ringkasan Statistik (2 lajur di handphone, 4 lajur di tablet/laptop) -->
+        <section class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase truncate">Jumlah Acara</p>
+                    <p id="statTotalEvents" class="text-lg sm:text-2xl font-bold text-slate-900 mt-0.5 sm:mt-1">0</p>
+                </div>
+                <div class="bg-blue-50 text-blue-600 p-2 sm:p-3 rounded-xl shrink-0">
+                    <i data-lucide="layers" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase truncate">Perlu Tuntutan</p>
+                    <p id="statPendingClaims" class="text-lg sm:text-2xl font-bold text-amber-600 mt-0.5 sm:mt-1">0</p>
+                </div>
+                <div class="bg-amber-50 text-amber-600 p-2 sm:p-3 rounded-xl shrink-0">
+                    <i data-lucide="alert-circle" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase truncate">Tuntutan Selesai</p>
+                    <p id="statCompletedClaims" class="text-lg sm:text-2xl font-bold text-emerald-600 mt-0.5 sm:mt-1">0</p>
+                </div>
+                <div class="bg-emerald-50 text-emerald-600 p-2 sm:p-3 rounded-xl shrink-0">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase truncate">Jumlah Amaun</p>
+                    <p id="statTotalAmount" class="text-base sm:text-2xl font-bold text-indigo-600 mt-0.5 sm:mt-1 truncate">RM 0.00</p>
+                </div>
+                <div class="bg-indigo-50 text-indigo-600 p-2 sm:p-3 rounded-xl shrink-0">
+                    <i data-lucide="wallet" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bar Kawalan & Carian (Boleh tatal mendatar dengan kemas di handphone) -->
+        <section class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+                <button onclick="filterEvents('all')" id="filter-all" class="filter-btn active shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600 text-white transition">
+                    Semua Acara
+                </button>
+                <button onclick="filterEvents('planning')" id="filter-planning" class="filter-btn shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+                    Dalam Perancangan
+                </button>
+                <button onclick="filterEvents('pending_claim')" id="filter-pending_claim" class="filter-btn shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+                    Tunggu Tuntutan
+                </button>
+                <button onclick="filterEvents('overdue')" id="filter-overdue" class="filter-btn shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+                    Tertunggak (>30 Hari)
+                </button>
+                <button onclick="filterEvents('completed')" id="filter-completed" class="filter-btn shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+                    Selesai
+                </button>
+            </div>
+
+            <button onclick="openModal()" class="hidden sm:inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm transition active:scale-95 shrink-0">
+                <i data-lucide="plus" class="w-5 h-5"></i>
+                <span>Daftar Acara Baru</span>
+            </button>
+        </section>
+
+        <!-- Senarai Kad Acara (1 lajur di handphone/iPad potret, 2 lajur di tablet landskap/laptop) -->
+        <section id="eventsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            <!-- Kad acara akan dipaparkan di sini -->
+        </section>
+
+        <!-- Keadaan Kosong (Empty State) -->
+        <div id="emptyState" class="hidden text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
+            <div class="bg-slate-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
+                <i data-lucide="folder-open" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-800">Tiada acara dijumpai</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">Mulakan dengan mendaftar acara baru untuk menjejak status kertas kerja sehingga tuntutan selesai.</p>
+            <button onclick="openModal()" class="mt-4 inline-flex items-center gap-2 bg-indigo-600 text-white text-sm font-medium px-4 py-2 rounded-xl hover:bg-indigo-700 transition">
+                <i data-lucide="plus" class="w-4 h-4"></i> Tambah Acara Pertama
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Modal Tambah / Edit Acara -->
+    <div id="eventModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden sm:my-8 max-h-[92vh] flex flex-col">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+                <h3 id="modalTitle" class="text-base sm:text-lg font-bold text-slate-900">Daftar Acara Baru</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="eventForm" onsubmit="saveEvent(event)" class="p-5 sm:p-6 space-y-4 overflow-y-auto">
+                <input type="hidden" id="eventId">
+
+                <!-- Tajuk Event -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tajuk Event <span class="text-rose-500">*</span></label>
+                    <input type="text" id="eventTitle" required placeholder="Contoh: Bengkel Pemantapan Digital 2026" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                </div>
+
+                <!-- Tarikh Mula & Tamat -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Mula <span class="text-rose-500">*</span></label>
+                        <input type="date" id="eventStartDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Tamat <span class="text-rose-500">*</span></label>
+                        <input type="date" id="eventEndDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- Muat Naik Dokumen Kertas Kerja -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Dokumen Kertas Kerja <span class="text-xs font-normal text-slate-400">(PDF, DOCX, JPG/PNG - Maks 3MB)</span></label>
+                    <div class="relative flex items-center justify-between gap-2 p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-50 transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="bg-indigo-100 text-indigo-600 p-2 rounded-lg shrink-0">
+                                <i data-lucide="file-up" class="w-4 h-4"></i>
+                            </div>
+                            <span id="paperworkFileName" class="text-xs text-slate-600 truncate">Tiada fail dipilih</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" id="removePaperworkBtn" onclick="clearPaperworkFile()" class="hidden text-xs font-medium text-rose-600 hover:bg-rose-50 px-2 py-1.5 rounded-lg transition">
+                                Buang
+                            </button>
+                            <label for="eventPaperwork" class="cursor-pointer bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition">
+                                Pilih Fail
+                            </label>
+                        </div>
+                        <input type="file" id="eventPaperwork" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="handleFileSelect(event)" class="hidden">
+                    </div>
+                </div>
+
+                <!-- Pecahan Amaun Tuntutan -->
+                <div class="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs sm:text-sm font-bold text-slate-800">Keperluan & Amaun Tuntutan (RM)</span>
+                        <span id="modalTotalPreview" class="text-sm font-bold text-indigo-600 shrink-0">RM 0.00</span>
+                    </div>
+
+                    <!-- Pilihan Checkbox Keperluan Tuntutan -->
+                    <div class="space-y-1.5">
+                        <p class="text-[11px] text-slate-500">Tandakan kategori tuntutan yang terlibat untuk acara ini:</p>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer hover:bg-indigo-50/50 transition select-none">
+                                <input type="checkbox" id="needRefreshment" onchange="toggleClaimInputs()" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                                <span class="text-xs font-semibold text-slate-700">Jamuan</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer hover:bg-indigo-50/50 transition select-none">
+                                <input type="checkbox" id="needReimbursement" onchange="toggleClaimInputs()" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                                <span class="text-xs font-semibold text-slate-700">Tuntutan Balik</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer hover:bg-indigo-50/50 transition select-none">
+                                <input type="checkbox" id="needSpeaker" onchange="toggleClaimInputs()" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                                <span class="text-xs font-semibold text-slate-700">Penceramah</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Ruangan Input Amaun (Dipaparkan mengikut pilihan checkbox) -->
+                    <div id="claimInputsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 hidden pt-1">
+                        <div id="wrapRefreshment" class="hidden">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Jamuan (RM)</label>
+                            <input type="number" step="0.01" min="0" id="claimRefreshment" value="0" oninput="updateModalTotal()" class="w-full px-3 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 bg-white">
+                        </div>
+                        <div id="wrapReimbursement" class="hidden">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Tuntutan Balik (RM)</label>
+                            <input type="number" step="0.01" min="0" id="claimReimbursement" value="0" oninput="updateModalTotal()" class="w-full px-3 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 bg-white">
+                        </div>
+                        <div id="wrapSpeaker" class="hidden">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Penceramah (RM)</label>
+                            <input type="number" step="0.01" min="0" id="claimSpeaker" value="0" oninput="updateModalTotal()" class="w-full px-3 py-2.5 sm:py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 bg-white">
+                        </div>
+                    </div>
+
+                    <div id="noClaimSelectedMsg" class="text-xs text-slate-500 italic bg-white/70 p-2.5 rounded-lg border border-dashed border-slate-200 text-center">
+                        Tiada tuntutan diperlukan untuk acara ini (notifikasi tuntutan tidak akan dicetuskan).
+                    </div>
+                </div>
+
+                <div class="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" id="saveEventSubmitBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+                        <span id="saveEventBtnText">Simpan Rekod</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Tetapan Google Sheets & Google Drive -->
+    <div id="settingsModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden sm:my-8 max-h-[92vh] flex flex-col">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-emerald-100 text-emerald-700 p-2 rounded-xl">
+                        <i data-lucide="sheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Integrasi Google Sheets & Google Drive</h3>
+                        <p class="text-xs text-slate-500">Sambungkan sistem ini ke Google Apps Script Web App anda</p>
+                    </div>
+                </div>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-5 overflow-y-auto text-sm">
+                <!-- Input URL Web App -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">URL Google Apps Script Web App</label>
+                    <input type="url" id="gasWebAppUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm font-mono">
+                    <p class="text-xs text-slate-500 mt-1.5">Jika dikosongkan, data akan disimpan secara automatik di dalam pelayar (Simpanan Tempatan).</p>
+                </div>
+
+                <!-- Langkah Pemasangan -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">Panduan & Kod Google Apps Script</h4>
+                        <button type="button" onclick="copyAppsScriptCode()" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Salin Kod Skrip</span>
+                        </button>
+                    </div>
+                    <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1.5 leading-relaxed">
+                        <li>Buka <strong>Google Sheets</strong> baru, klik menu <strong>Extensions &gt; Apps Script</strong>.</li>
+                        <li>Padam kod sedia ada, tampal (<em>paste</em>) kod di bawah dan tekan <strong>Save</strong>.</li>
+                        <li>Klik <strong>Deploy &gt; New deployment</strong> &gt; pilih jenis <strong>Web app</strong>.</li>
+                        <li>Set <em>Execute as</em>: <strong>Me</strong>, dan <em>Who has access</em>: <strong>Anyone</strong>, lalu klik <strong>Deploy</strong>.</li>
+                        <li>Salin <strong>Web app URL</strong> (berakhir dengan <code>/exec</code>) dan tampal ke dalam ruangan URL di atas.</li>
+                    </ol>
+
+                    <textarea id="appsScriptTemplate" readonly rows="8" class="w-full p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed focus:outline-none">const FOLDER_NAME = "EventFlow_Kertas_Kerja";
+
+function getOrCreateSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("Senarai_Acara");
+  if (!sheet) {
+    sheet = ss.insertSheet("Senarai_Acara");
+    sheet.appendRow(["ID", "Tajuk Event", "Tarikh Mula", "Tarikh Tamat", "Jamuan (RM)", "Tuntutan Balik (RM)", "Penceramah (RM)", "Jumlah (RM)", "Peringkat", "Nama Fail KK", "Pautan Google Drive", "Dicipta Pada", "Status Tuntutan JSON"]);
+    sheet.getRange("1:1").setFontWeight("bold").setBackground("#eef2ff");
+  }
+  return sheet;
+}
+
+function getOrCreateFolder() {
+  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
+  return folders.hasNext() ? folders.next() : DriveApp.createFolder(FOLDER_NAME);
+}
+
+function doGet(e) {
+  const sheet = getOrCreateSheet();
+  const rows = sheet.getDataRange().getValues();
+  const events = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r[0]) continue;
+    let claimSubmitted = null;
+    if (r[12]) {
+      try { claimSubmitted = JSON.parse(String(r[12])); } catch (err) {}
+    }
+    events.push({
+      id: String(r[0]),
+      title: String(r[1]),
+      startDate: formatDateCell(r[2]),
+      endDate: formatDateCell(r[3]),
+      claims: {
+        refreshment: Number(r[4]) || 0,
+        reimbursement: Number(r[5]) || 0,
+        speaker: Number(r[6]) || 0
+      },
+      stage: Number(r[8]) || 0,
+      paperwork: r[10] ? { name: String(r[9] || "Kertas Kerja"), url: String(r[10]) } : null,
+      createdAt: r[11] ? String(r[11]) : new Date().toISOString(),
+      claimSubmitted: claimSubmitted
+    });
+  }
+  const jsonStr = JSON.stringify({ status: "success", events: events.reverse() });
+  if (e && e.parameter && e.parameter.callback) {
+    return ContentService.createTextOutput(e.parameter.callback + "(" + jsonStr + ")")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(jsonStr)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const rawData = e.postData ? e.postData.contents : "{}";
+  const payload = JSON.parse(rawData);
+  const sheet = getOrCreateSheet();
+  const rows = sheet.getDataRange().getValues();
+
+  if (payload.action === "delete") {
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(payload.id)) {
+        sheet.deleteRow(i + 1);
+        break;
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: "deleted" })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (payload.action === "updateStage") {
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(payload.id)) {
+        sheet.getRange(i + 1, 9).setValue(payload.stage);
+        if (payload.claimSubmitted) {
+          sheet.getRange(i + 1, 13).setValue(JSON.stringify(payload.claimSubmitted));
+        }
+        break;
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: "updated" })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (payload.action === "save") {
+    const evt = payload.event;
+    let fileUrl = evt.paperwork && evt.paperwork.url ? evt.paperwork.url : "";
+    let fileName = evt.paperwork && evt.paperwork.name ? evt.paperwork.name : "";
+
+    if (evt.paperwork && evt.paperwork.data) {
+      const folder = getOrCreateFolder();
+      const base64Data = evt.paperwork.data.split(",")[1];
+      const decoded = Utilities.base64Decode(base64Data);
+      const blob = Utilities.newBlob(decoded, evt.paperwork.type || "application/octet-stream", evt.paperwork.name);
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      fileUrl = file.getUrl();
+      fileName = file.getName();
+    }
+
+    const total = Number(evt.claims.refreshment) + Number(evt.claims.reimbursement) + Number(evt.claims.speaker);
+    const submittedJson = evt.claimSubmitted ? JSON.stringify(evt.claimSubmitted) : "";
+    const rowValues = [
+      evt.id, evt.title, evt.startDate, evt.endDate,
+      evt.claims.refreshment, evt.claims.reimbursement, evt.claims.speaker, total,
+      evt.stage, fileName, fileUrl, evt.createdAt, submittedJson
+    ];
+
+    let foundRow = -1;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(evt.id)) {
+        foundRow = i + 1;
+        break;
+      }
+    }
+
+    if (foundRow > 0) {
+      sheet.getRange(foundRow, 1, 1, rowValues.length).setValues([rowValues]);
+    } else {
+      sheet.appendRow(rowValues);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "success",
+      paperwork: fileUrl ? { name: fileName, url: fileUrl } : null
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function formatDateCell(val) {
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  return String(val).substring(0, 10);
+}</textarea>
+                </div>
+            </div>
+
+            <div class="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
+                <button type="button" onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Tutup</button>
+                <button type="button" onclick="saveCloudSettings()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Simpan & Sambung</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // Senarai Peringkat Perjalanan Acara
+        const STAGES = [
+            { id: 0, label: "Kertas Kerja Disemak", short: "Semakan KK", icon: "file-search" },
+            { id: 1, label: "Kelulusan & Persiapan", short: "Kelulusan", icon: "stamp" },
+            { id: 2, label: "Acara Selesai", short: "Acara Tamat", icon: "flag" },
+            { id: 3, label: "Tuntutan Dihantar", short: "Hantar Tuntutan", icon: "send" },
+            { id: 4, label: "Tuntutan Selesai", short: "Selesai", icon: "check-circle" }
+        ];
+
+        // State Aplikasi
+        let events = [];
+        let currentFilter = 'all';
+        let currentPaperworkData = null; // Simpan maklumat fail kertas kerja sementara dalam modal
+        let gasWebAppUrl = localStorage.getItem('eventTracker_gasUrl') || '';
+        let isSyncing = false;
+
+        // Helper format tarikh YYYY-MM-DD
+        function formatDateISO(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // Helper JSONP untuk memintas sekatan CORS pada Google Apps Script GET request
+        function fetchGasJsonp(url) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'gasCallback_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                const script = document.createElement('script');
+                const timeout = setTimeout(() => {
+                    cleanup();
+                    reject(new Error('Tamat masa sambungan ke Google Sheet'));
+                }, 12000);
+
+                function cleanup() {
+                    clearTimeout(timeout);
+                    delete window[callbackName];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+
+                window[callbackName] = function(data) {
+                    cleanup();
+                    resolve(data);
+                };
+
+                const separator = url.includes('?') ? '&' : '?';
+                script.src = `${url}${separator}callback=${callbackName}`;
+                script.onerror = function() {
+                    cleanup();
+                    reject(new Error('Gagal memuatkan skrip Google Apps Script'));
+                };
+                document.body.appendChild(script);
+            });
+        }
+
+        // Helper POST selamat ke Google Apps Script (mengelakkan preflight CORS)
+        async function postToGas(payload) {
+            try {
+                const res = await fetch(gasWebAppUrl, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                return await res.json();
+            } catch (err) {
+                // Fallback mode no-cors jika pelayar atau sandbox menyekat bacaan respons silang asal
+                await fetch(gasWebAppUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                return { status: 'opaque' };
+            }
+        }
+
+        // Inisialisasi Data (Muat dari Google Sheet jika disambung, jika tidak guna localStorage)
+        async function initData() {
+            updateCloudStatusUI();
+            const saved = localStorage.getItem('eventTrackerData_v2');
+            if (saved) {
+                events = JSON.parse(saved);
+            } else {
+                events = [];
+                saveToStorage();
+            }
+            renderAll();
+
+            if (gasWebAppUrl) {
+                await syncFromGoogleSheet(false);
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('eventTrackerData_v2', JSON.stringify(events));
+        }
+
+        // Kemaskini Penunjuk Status Google Cloud di Header
+        function updateCloudStatusUI() {
+            const dot = document.getElementById('cloudStatusDot');
+            const text = document.getElementById('cloudStatusText');
+            const syncBtn = document.getElementById('syncNowBtn');
+
+            if (gasWebAppUrl) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                text.textContent = 'Google Sheet Aktif';
+                syncBtn.classList.remove('hidden');
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                text.textContent = 'Simpanan Tempatan';
+                syncBtn.classList.add('hidden');
+            }
+        }
+
+        // Muat Turun Senarai Acara dari Google Sheet
+        async function syncFromGoogleSheet(notify = true) {
+            if (!gasWebAppUrl || isSyncing) return;
+            isSyncing = true;
+            const syncIcon = document.getElementById('syncIcon');
+            if (syncIcon) syncIcon.classList.add('animate-spin');
+
+            try {
+                let result;
+                try {
+                    const res = await fetch(gasWebAppUrl, { redirect: 'follow' });
+                    result = await res.json();
+                } catch (fetchErr) {
+                    // Gunakan JSONP jika fetch disekat oleh CORS dalam persekitaran iframe/sandbox
+                    result = await fetchGasJsonp(gasWebAppUrl);
+                }
+
+                if (result && result.status === 'success' && Array.isArray(result.events)) {
+                    events = result.events;
+                    saveToStorage();
+                    renderAll();
+                    if (notify) showToast('Data berjaya disegerakkan dari Google Sheet!', 'success');
+                } else {
+                    throw new Error('Format respons tidak sah');
+                }
+            } catch (err) {
+                console.warn('Segerak Google Sheet:', err.message);
+                if (notify) showToast('Gagal menyambung ke Google Sheet. Pastikan URL berakhir dengan /exec & akses diset kepada "Anyone".', 'error');
+            } finally {
+                isSyncing = false;
+                if (syncIcon) syncIcon.classList.remove('animate-spin');
+            }
+        }
+
+        // Kawalan Modal Tetapan Google Sheet & Drive
+        function openSettingsModal() {
+            document.getElementById('gasWebAppUrlInput').value = gasWebAppUrl;
+            document.getElementById('settingsModal').classList.remove('hidden');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        async function saveCloudSettings() {
+            const urlVal = document.getElementById('gasWebAppUrlInput').value.trim();
+            if (urlVal && !urlVal.startsWith('https://script.google.com/')) {
+                showToast('Sila masukkan URL Google Apps Script yang sah (https://script.google.com/...).', 'error');
+                return;
+            }
+            gasWebAppUrl = urlVal;
+            localStorage.setItem('eventTracker_gasUrl', gasWebAppUrl);
+            updateCloudStatusUI();
+            closeSettingsModal();
+
+            if (gasWebAppUrl) {
+                showToast('Menyambung ke Google Sheet...', 'info');
+                await syncFromGoogleSheet(true);
+            } else {
+                showToast('Beralih ke simpanan tempatan pelayar.', 'info');
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const textarea = document.getElementById('appsScriptTemplate');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            showToast('Kod Google Apps Script berjaya disalin!', 'success');
+        }
+
+        // Format tarikh paparan mesra pengguna (Contoh: 10 Dis 2026)
+        function formatDisplayDate(dateStr) {
+            if (!dateStr) return '-';
+            const options = { day: 'numeric', month: 'short', year: 'numeric' };
+            return new Date(dateStr + 'T00:00:00').toLocaleDateString('ms-MY', options);
+        }
+
+        // Kira bilangan hari berlalu sejak tarikh tamat acara
+        function getDaysSinceEnd(endDateStr) {
+            if (!endDateStr) return 0;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const end = new Date(endDateStr + 'T00:00:00');
+            end.setHours(0, 0, 0, 0);
+            const diffTime = today - end;
+            return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        }
+
+        // Helper semak sama ada acara mempunyai keperluan tuntutan
+        function hasRequiredClaims(evt) {
+            if (evt.claimNeeds) {
+                return Boolean(evt.claimNeeds.refreshment || evt.claimNeeds.reimbursement || evt.claimNeeds.speaker);
+            }
+            // Keserasian rekod lama tanpa objek claimNeeds
+            const sum = Number(evt.claims.refreshment) + Number(evt.claims.reimbursement) + Number(evt.claims.speaker);
+            return sum > 0;
+        }
+
+        // Dapatkan senarai keperluan & status penghantaran setiap tuntutan secara individu
+        function getClaimBreakdownStatus(evt) {
+            const needs = evt.claimNeeds || {
+                refreshment: Number(evt.claims.refreshment) > 0,
+                reimbursement: Number(evt.claims.reimbursement) > 0,
+                speaker: Number(evt.claims.speaker) > 0
+            };
+            const legacyAllSubmitted = evt.stage >= 3;
+            const sub = evt.claimSubmitted || {
+                refreshment: legacyAllSubmitted && needs.refreshment,
+                reimbursement: legacyAllSubmitted && needs.reimbursement,
+                speaker: legacyAllSubmitted && needs.speaker
+            };
+
+            const requiredKeys = [];
+            if (needs.refreshment) requiredKeys.push({ key: 'refreshment', label: 'Jamuan', amount: Number(evt.claims.refreshment) || 0, submitted: Boolean(sub.refreshment) });
+            if (needs.reimbursement) requiredKeys.push({ key: 'reimbursement', label: 'Tuntutan Balik', amount: Number(evt.claims.reimbursement) || 0, submitted: Boolean(sub.reimbursement) });
+            if (needs.speaker) requiredKeys.push({ key: 'speaker', label: 'Penceramah', amount: Number(evt.claims.speaker) || 0, submitted: Boolean(sub.speaker) });
+
+            const totalRequired = requiredKeys.length;
+            const submittedCount = requiredKeys.filter(item => item.submitted).length;
+            const pendingItems = requiredKeys.filter(item => !item.submitted);
+            const allSubmitted = totalRequired > 0 && submittedCount === totalRequired;
+
+            return {
+                needs,
+                sub,
+                requiredKeys,
+                totalRequired,
+                submittedCount,
+                pendingItems,
+                allSubmitted
+            };
+        }
+
+        // Tandakan / Nyah-tanda penghantaran tuntutan secara berasingan
+        async function toggleIndividualClaim(id, claimKey) {
+            const idx = events.findIndex(e => e.id === id);
+            if (idx === -1) return;
+
+            const evt = events[idx];
+            const status = getClaimBreakdownStatus(evt);
+            const updatedSub = {
+                refreshment: status.sub.refreshment,
+                reimbursement: status.sub.reimbursement,
+                speaker: status.sub.speaker
+            };
+
+            updatedSub[claimKey] = !updatedSub[claimKey];
+            evt.claimSubmitted = updatedSub;
+
+            // Semak semula jika kesemua item yang diperlukan telah dihantar
+            const newStatus = getClaimBreakdownStatus(evt);
+            if (newStatus.allSubmitted) {
+                if (evt.stage < 3) evt.stage = 3;
+            } else {
+                // Jika masih ada yang belum dihantar, status kekal belum lengkap (< 3)
+                evt.stage = 0;
+            }
+
+            saveToStorage();
+            renderAll();
+
+            const labelMap = { refreshment: 'Jamuan', reimbursement: 'Tuntutan Balik', speaker: 'Penceramah' };
+            if (updatedSub[claimKey]) {
+                showToast(
+                    newStatus.allSubmitted
+                        ? `Semua tuntutan (${newStatus.submittedCount}/${newStatus.totalRequired}) telah lengkap dihantar!`
+                        : `Tuntutan ${labelMap[claimKey]} ditandakan dihantar (${newStatus.submittedCount}/${newStatus.totalRequired} lengkap).`,
+                    newStatus.allSubmitted ? 'success' : 'info'
+                );
+            } else {
+                showToast(`Tanda penghantaran ${labelMap[claimKey]} dibatalkan.`, 'info');
+            }
+
+            if (gasWebAppUrl) {
+                try {
+                    await postToGas({
+                        action: 'updateStage',
+                        id: id,
+                        stage: evt.stage,
+                        claimSubmitted: evt.claimSubmitted
+                    });
+                } catch (err) {
+                    console.warn('Gagal kemaskini status tuntutan di Google Sheet:', err);
+                }
+            }
+        }
+
+        // Kemaskini peringkat tuntutan acara (Tanda semua dihantar atau selesai)
+        async function advanceStage(id, newStage) {
+            const idx = events.findIndex(e => e.id === id);
+            if (idx === -1) return;
+
+            const evt = events[idx];
+            const status = getClaimBreakdownStatus(evt);
+
+            if (newStage >= 3) {
+                evt.claimSubmitted = {
+                    refreshment: Boolean(status.needs.refreshment),
+                    reimbursement: Boolean(status.needs.reimbursement),
+                    speaker: Boolean(status.needs.speaker)
+                };
+            }
+
+            evt.stage = newStage;
+            saveToStorage();
+            renderAll();
+
+            const msg = newStage === 4
+                ? 'Status tuntutan dikemas kini: Selesai!'
+                : 'Semua tuntutan ditandakan telah dihantar!';
+            showToast(msg, 'success');
+
+            if (gasWebAppUrl) {
+                try {
+                    await postToGas({
+                        action: 'updateStage',
+                        id: id,
+                        stage: newStage,
+                        claimSubmitted: evt.claimSubmitted
+                    });
+                } catch (err) {
+                    console.warn('Gagal kemaskini status di Google Sheet:', err);
+                }
+            }
+        }
+
+        // Papar Toast Notifikasi
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const bgColors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            toast.className = `${bgColors[type] || bgColors.info} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Kawalan Checkbox & Input Amaun Tuntutan dalam Modal
+        function toggleClaimInputs() {
+            const needRef = document.getElementById('needRefreshment').checked;
+            const needReimb = document.getElementById('needReimbursement').checked;
+            const needSpk = document.getElementById('needSpeaker').checked;
+
+            document.getElementById('wrapRefreshment').classList.toggle('hidden', !needRef);
+            document.getElementById('wrapReimbursement').classList.toggle('hidden', !needReimb);
+            document.getElementById('wrapSpeaker').classList.toggle('hidden', !needSpk);
+
+            const anyChecked = needRef || needReimb || needSpk;
+            document.getElementById('claimInputsGrid').classList.toggle('hidden', !anyChecked);
+            document.getElementById('noClaimSelectedMsg').classList.toggle('hidden', anyChecked);
+
+            updateModalTotal();
+        }
+
+        function updateModalTotal() {
+            const ref = document.getElementById('needRefreshment').checked ? (parseFloat(document.getElementById('claimRefreshment').value) || 0) : 0;
+            const reimb = document.getElementById('needReimbursement').checked ? (parseFloat(document.getElementById('claimReimbursement').value) || 0) : 0;
+            const spk = document.getElementById('needSpeaker').checked ? (parseFloat(document.getElementById('claimSpeaker').value) || 0) : 0;
+            const total = ref + reimb + spk;
+            document.getElementById('modalTotalPreview').textContent = `RM ${total.toFixed(2)}`;
+        }
+
+        // Kawalan Modal Daftar / Kemaskini Acara
+        function openModal() {
+            document.getElementById('eventForm').reset();
+            document.getElementById('eventId').value = '';
+            document.getElementById('modalTitle').textContent = 'Daftar Acara Baru';
+            document.getElementById('saveEventBtnText').textContent = 'Simpan Rekod';
+            clearPaperworkFile();
+
+            document.getElementById('needRefreshment').checked = false;
+            document.getElementById('needReimbursement').checked = false;
+            document.getElementById('needSpeaker').checked = false;
+            toggleClaimInputs();
+
+            document.getElementById('eventModal').classList.remove('hidden');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('eventModal').classList.add('hidden');
+        }
+
+        function editEvent(id) {
+            const evt = events.find(e => e.id === id);
+            if (!evt) return;
+
+            document.getElementById('eventId').value = evt.id;
+            document.getElementById('eventTitle').value = evt.title;
+            document.getElementById('eventStartDate').value = evt.startDate;
+            document.getElementById('eventEndDate').value = evt.endDate;
+            document.getElementById('modalTitle').textContent = 'Kemaskini Maklumat Acara';
+            document.getElementById('saveEventBtnText').textContent = 'Simpan Perubahan';
+
+            const needs = evt.claimNeeds || {
+                refreshment: Number(evt.claims.refreshment) > 0,
+                reimbursement: Number(evt.claims.reimbursement) > 0,
+                speaker: Number(evt.claims.speaker) > 0
+            };
+
+            document.getElementById('needRefreshment').checked = Boolean(needs.refreshment);
+            document.getElementById('needReimbursement').checked = Boolean(needs.reimbursement);
+            document.getElementById('needSpeaker').checked = Boolean(needs.speaker);
+
+            document.getElementById('claimRefreshment').value = evt.claims.refreshment || 0;
+            document.getElementById('claimReimbursement').value = evt.claims.reimbursement || 0;
+            document.getElementById('claimSpeaker').value = evt.claims.speaker || 0;
+            toggleClaimInputs();
+
+            if (evt.paperwork && (evt.paperwork.name || evt.paperwork.url || evt.paperwork.data)) {
+                currentPaperworkData = { ...evt.paperwork };
+                updatePaperworkUI(evt.paperwork.name || 'Kertas Kerja Dilampirkan');
+            } else {
+                clearPaperworkFile();
+            }
+
+            document.getElementById('eventModal').classList.remove('hidden');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        async function saveEvent(e) {
+            e.preventDefault();
+            const idInput = document.getElementById('eventId').value;
+            const title = document.getElementById('eventTitle').value.trim();
+            const startDate = document.getElementById('eventStartDate').value;
+            const endDate = document.getElementById('eventEndDate').value;
+
+            if (endDate < startDate) {
+                showToast('Tarikh tamat tidak boleh lebih awal daripada tarikh mula.', 'error');
+                return;
+            }
+
+            const needRef = document.getElementById('needRefreshment').checked;
+            const needReimb = document.getElementById('needReimbursement').checked;
+            const needSpk = document.getElementById('needSpeaker').checked;
+
+            const claims = {
+                refreshment: needRef ? (parseFloat(document.getElementById('claimRefreshment').value) || 0) : 0,
+                reimbursement: needReimb ? (parseFloat(document.getElementById('claimReimbursement').value) || 0) : 0,
+                speaker: needSpk ? (parseFloat(document.getElementById('claimSpeaker').value) || 0) : 0
+            };
+
+            const claimNeeds = {
+                refreshment: needRef,
+                reimbursement: needReimb,
+                speaker: needSpk
+            };
+
+            const existingIdx = idInput ? events.findIndex(item => item.id === idInput) : -1;
+            const existingEvt = existingIdx >= 0 ? events[existingIdx] : null;
+            const prevSub = existingEvt ? getClaimBreakdownStatus(existingEvt).sub : { refreshment: false, reimbursement: false, speaker: false };
+
+            const claimSubmitted = {
+                refreshment: needRef ? Boolean(prevSub.refreshment) : false,
+                reimbursement: needReimb ? Boolean(prevSub.reimbursement) : false,
+                speaker: needSpk ? Boolean(prevSub.speaker) : false
+            };
+
+            const requiredCount = [needRef, needReimb, needSpk].filter(Boolean).length;
+            const submittedCount = [claimSubmitted.refreshment, claimSubmitted.reimbursement, claimSubmitted.speaker].filter(Boolean).length;
+            const allSubmitted = requiredCount > 0 && requiredCount === submittedCount;
+
+            let updatedStage = existingEvt ? existingEvt.stage : 0;
+            if (!allSubmitted && updatedStage >= 3) {
+                updatedStage = 0;
+            } else if (allSubmitted && updatedStage < 3) {
+                updatedStage = 3;
+            }
+
+            const eventObj = {
+                id: idInput || 'EVT-' + Date.now(),
+                title,
+                startDate,
+                endDate,
+                claimNeeds,
+                claimSubmitted,
+                claims,
+                stage: updatedStage,
+                paperwork: currentPaperworkData ? { ...currentPaperworkData } : null,
+                createdAt: existingEvt ? existingEvt.createdAt : new Date().toISOString()
+            };
+
+            const submitBtn = document.getElementById('saveEventSubmitBtn');
+            const btnText = document.getElementById('saveEventBtnText');
+            const originalLabel = btnText.textContent;
+            submitBtn.disabled = true;
+            btnText.textContent = gasWebAppUrl ? 'Menyimpan ke Cloud...' : 'Menyimpan...';
+
+            try {
+                if (gasWebAppUrl) {
+                    const res = await postToGas({ action: 'save', event: eventObj });
+                    if (res && res.paperwork && res.paperwork.url) {
+                        eventObj.paperwork = res.paperwork;
+                    } else if (eventObj.paperwork && eventObj.paperwork.data) {
+                        // Buang data base64 yang berat dari localStorage jika sudah dihantar ke Drive
+                        eventObj.paperwork = { name: eventObj.paperwork.name, url: eventObj.paperwork.url || '' };
+                    }
+                }
+
+                if (existingIdx >= 0) {
+                    events[existingIdx] = eventObj;
+                } else {
+                    events.unshift(eventObj);
+                }
+
+                saveToStorage();
+                renderAll();
+                closeModal();
+                showToast(existingIdx >= 0 ? 'Rekod acara berjaya dikemas kini!' : 'Acara baru berjaya didaftarkan!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Ralat semasa menyimpan rekod.', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                btnText.textContent = originalLabel;
+            }
+        }
+
+        async function deleteEvent(id) {
+            events = events.filter(e => e.id !== id);
+            saveToStorage();
+            renderAll();
+            showToast('Rekod acara telah dipadam.', 'info');
+
+            if (gasWebAppUrl) {
+                try {
+                    await postToGas({ action: 'delete', id });
+                } catch (err) {
+                    console.warn('Gagal memadam di Google Sheet:', err);
+                }
+            }
+        }
+
+        // Penapisan Senarai Acara
+        function filterEvents(filterType) {
+            currentFilter = filterType;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'active');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+            });
+            const activeBtn = document.getElementById(`filter-${filterType}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+                activeBtn.classList.add('bg-indigo-600', 'text-white', 'active');
+            }
+            renderEvents();
+        }
+
+        // Kemaskini Semua Komponen Paparan
+        function renderAll() {
+            updateStats();
+            renderNotifications();
+            renderEvents();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        // Kemaskini Kad Statistik
+        function updateStats() {
+            const totalEvents = events.length;
+            let pendingClaims = 0;
+            let completedClaims = 0;
+            let totalAmount = 0;
+
+            events.forEach(evt => {
+                const needsClaim = hasRequiredClaims(evt);
+                const sum = Number(evt.claims.refreshment) + Number(evt.claims.reimbursement) + Number(evt.claims.speaker);
+                if (needsClaim) {
+                    totalAmount += sum;
+                    const daysAfter = getDaysSinceEnd(evt.endDate);
+                    const status = getClaimBreakdownStatus(evt);
+                    if (evt.stage === 4 && status.allSubmitted) {
+                        completedClaims++;
+                    } else if (daysAfter >= 1 && !status.allSubmitted) {
+                        pendingClaims++;
+                    }
+                }
+            });
+
+            document.getElementById('statTotalEvents').textContent = totalEvents;
+            document.getElementById('statPendingClaims').textContent = pendingClaims;
+            document.getElementById('statCompletedClaims').textContent = completedClaims;
+            document.getElementById('statTotalAmount').textContent = `RM ${totalAmount.toFixed(2)}`;
+        }
+
+        // Jana Notifikasi Automatik (1 Hari & 30 Hari Selepas Acara Tamat selagi tuntutan belum lengkap)
+        function renderNotifications() {
+            const section = document.getElementById('notificationCenter');
+            const list = document.getElementById('notificationList');
+            const badge = document.getElementById('notifCountBadge');
+
+            const alerts = [];
+            events.forEach(evt => {
+                if (!hasRequiredClaims(evt)) return;
+                const status = getClaimBreakdownStatus(evt);
+                if (status.allSubmitted) return; // Tidak trigger jika semua tuntutan yang ditick telah dihantar
+
+                const daysAfter = getDaysSinceEnd(evt.endDate);
+                const pendingAmount = status.pendingItems.reduce((acc, item) => acc + item.amount, 0);
+                const pendingLabels = status.pendingItems.map(item => item.label).join(', ');
+                const progressText = `(${status.submittedCount}/${status.totalRequired} dihantar • Baki: ${pendingLabels})`;
+
+                if (daysAfter >= 30) {
+                    alerts.push({
+                        level: 'critical',
+                        evt,
+                        daysAfter,
+                        title: `TERTUNGGAK ${daysAfter} HARI (>1 Bulan) — BELUM LENGKAP`,
+                        desc: `Tuntutan bagi "${evt.title}" masih belum lengkap sejak tamat pada ${formatDisplayDate(evt.endDate)}. Baki RM ${pendingAmount.toFixed(2)} ${progressText}.`
+                    });
+                } else if (daysAfter >= 1) {
+                    alerts.push({
+                        level: 'warning',
+                        evt,
+                        daysAfter,
+                        title: `PERINGATAN TUNTUTAN (${daysAfter} Hari Selepas Tamat)`,
+                        desc: `Acara "${evt.title}" mempunyai tuntutan belum dihantar berjumlah RM ${pendingAmount.toFixed(2)} ${progressText}.`
+                    });
+                }
+            });
+
+            if (alerts.length === 0) {
+                section.classList.add('hidden');
+                list.innerHTML = '';
+                return;
+            }
+
+            section.classList.remove('hidden');
+            badge.textContent = `${alerts.length} Amaran`;
+
+            list.innerHTML = alerts.map(a => {
+                const isCrit = a.level === 'critical';
+                return `
+                    <div class="p-3.5 sm:p-4 rounded-2xl border ${isCrit ? 'bg-rose-50/90 border-rose-300 urgent-pulse' : 'bg-amber-50/90 border-amber-300'} flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            <div class="${isCrit ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'} p-2 rounded-xl shrink-0 mt-0.5">
+                                <i data-lucide="${isCrit ? 'siren' : 'bell-ring'}" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold ${isCrit ? 'text-rose-800' : 'text-amber-800'} tracking-wide">${a.title}</p>
+                                <p class="text-xs ${isCrit ? 'text-rose-700' : 'text-amber-700'} mt-1 leading-relaxed">${a.desc}</p>
+                            </div>
+                        </div>
+                        <button onclick="advanceStage('${a.evt.id}', 3)" class="shrink-0 text-xs font-semibold ${isCrit ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'} text-white px-3 py-1.5 rounded-xl shadow-sm transition">
+                            Lengkapkan Semua
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Papar Senarai Kad Acara
+        function renderEvents() {
+            const container = document.getElementById('eventsContainer');
+            const emptyState = document.getElementById('emptyState');
+
+            const filtered = events.filter(evt => {
+                const needsClaim = hasRequiredClaims(evt);
+                const daysAfter = getDaysSinceEnd(evt.endDate);
+                const status = getClaimBreakdownStatus(evt);
+
+                if (currentFilter === 'planning') {
+                    return daysAfter < 1 && (!needsClaim || !status.allSubmitted) && evt.stage < 4;
+                }
+                if (currentFilter === 'pending_claim') {
+                    return needsClaim && daysAfter >= 1 && !status.allSubmitted;
+                }
+                if (currentFilter === 'overdue') {
+                    return needsClaim && daysAfter >= 30 && !status.allSubmitted;
+                }
+                if (currentFilter === 'completed') {
+                    return !needsClaim ? daysAfter >= 0 : (evt.stage === 4 && status.allSubmitted);
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            container.innerHTML = filtered.map(evt => {
+                const needsClaim = hasRequiredClaims(evt);
+                const daysAfter = getDaysSinceEnd(evt.endDate);
+                const totalClaim = Number(evt.claims.refreshment) + Number(evt.claims.reimbursement) + Number(evt.claims.speaker);
+                const status = getClaimBreakdownStatus(evt);
+
+                const activeCount = status.requiredKeys.length;
+                const gridColsClass = activeCount === 1 ? 'grid-cols-1' : (activeCount === 2 ? 'grid-cols-2' : 'grid-cols-3');
+
+                // Lencana Status Utama
+                let statusBadge = '';
+                if (!needsClaim) {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">Tiada Tuntutan</span>`;
+                } else if (evt.stage === 4 && status.allSubmitted) {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">Tuntutan Selesai</span>`;
+                } else if (status.allSubmitted) {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700">Lengkap Dihantar (${status.submittedCount}/${status.totalRequired})</span>`;
+                } else if (daysAfter >= 30) {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">Tertunggak ${daysAfter}h (${status.submittedCount}/${status.totalRequired})</span>`;
+                } else if (daysAfter >= 1) {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700">Belum Lengkap (${status.submittedCount}/${status.totalRequired})</span>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-600">Dalam Perancangan</span>`;
+                }
+
+                // Butang Tindakan Tuntutan di Footer Kad
+                let claimActionBtn = '';
+                if (needsClaim) {
+                    if (!status.allSubmitted) {
+                        claimActionBtn = `
+                            <button onclick="advanceStage('${evt.id}', 3)" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl shadow-sm transition">
+                                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+                                <span>Tandakan Semua Dihantar</span>
+                            </button>
+                        `;
+                    } else if (evt.stage === 3) {
+                        claimActionBtn = `
+                            <button onclick="advanceStage('${evt.id}', 4)" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-2 rounded-xl transition">
+                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                <span>Tandakan Tuntutan Selesai</span>
+                            </button>
+                        `;
+                    }
+                }
+
+                // Bahagian lampiran kertas kerja jika ada
+                let paperworkHtml = '';
+                if (evt.paperwork && (evt.paperwork.url || evt.paperwork.data)) {
+                    const actionAttr = evt.paperwork.url
+                        ? `href="${evt.paperwork.url}" target="_blank" rel="noopener noreferrer"`
+                        : `href="javascript:void(0)" onclick="downloadPaperwork('${evt.id}')"`;
+                    paperworkHtml = `
+                        <div class="flex items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-100 px-3 py-2 rounded-xl">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i data-lucide="file-check-2" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+                                <span class="text-xs font-medium text-indigo-900 truncate">${evt.paperwork.name || 'Kertas Kerja'}</span>
+                            </div>
+                            <a ${actionAttr} class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-sm shrink-0 transition">
+                                <i data-lucide="external-link" class="w-3 h-3"></i>
+                                <span>Buka</span>
+                            </a>
+                        </div>
+                    `;
+                }
+
+                // Kotak pecahan tuntutan interaktif (boleh tick setiap satu secara berasingan)
+                const claimCardsHtml = status.requiredKeys.map(item => `
+                    <label class="cursor-pointer select-none p-2.5 rounded-xl border transition flex flex-col justify-between gap-1.5 ${item.submitted ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30'}">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <span class="text-[11px] font-semibold ${item.submitted ? 'text-emerald-800' : 'text-slate-600'} truncate">${item.label}</span>
+                            <input type="checkbox" ${item.submitted ? 'checked' : ''} onchange="toggleIndividualClaim('${evt.id}', '${item.key}')" class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0">
+                        </div>
+                        <div class="flex items-baseline justify-between gap-1">
+                            <span class="text-xs sm:text-sm font-bold ${item.submitted ? 'text-emerald-900' : 'text-slate-800'} truncate">RM ${item.amount.toFixed(2)}</span>
+                        </div>
+                        <span class="text-[10px] font-semibold ${item.submitted ? 'text-emerald-600' : 'text-amber-600'}">
+                            ${item.submitted ? '✓ Dihantar' : '• Belum hantar'}
+                        </span>
+                    </label>
+                `).join('');
+
+                // Teks ringkasan status di footer
+                let footerStatusText = 'Tidak Berkaitan';
+                if (needsClaim) {
+                    if (evt.stage === 4 && status.allSubmitted) {
+                        footerStatusText = 'Selesai';
+                    } else if (status.allSubmitted) {
+                        footerStatusText = `Lengkap Dihantar (${status.submittedCount}/${status.totalRequired})`;
+                    } else if (status.submittedCount > 0) {
+                        footerStatusText = `Belum Lengkap (${status.submittedCount}/${status.totalRequired} dihantar)`;
+                    } else {
+                        footerStatusText = `Belum Dihantar (0/${status.totalRequired})`;
+                    }
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+                        <div class="p-4 sm:p-5 space-y-4">
+                            <!-- Header Kad -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                                        ${statusBadge}
+                                        <span class="text-xs text-slate-400 flex items-center gap-1">
+                                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                            ${formatDisplayDate(evt.startDate)} ${evt.endDate !== evt.startDate ? ' - ' + formatDisplayDate(evt.endDate) : ''}
+                                        </span>
+                                    </div>
+                                    <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">${evt.title}</h3>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button onclick="editEvent('${evt.id}')" class="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition" title="Kemaskini Acara">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="deleteEvent('${evt.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition" title="Padam Acara">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            ${paperworkHtml}
+
+                            <!-- Pecahan Tuntutan (Tick mengikut penghantaran berasingan) -->
+                            <div>
+                                <div class="flex items-center justify-between text-xs mb-2 gap-2">
+                                    <span class="font-semibold text-slate-500 uppercase tracking-wider">Semakan Tuntutan (Tick jika dihantar)</span>
+                                    <span class="font-bold text-slate-900 text-xs sm:text-sm">${needsClaim ? 'Jumlah: RM ' + totalClaim.toFixed(2) : 'Tiada Tuntutan'}</span>
+                                </div>
+                                ${needsClaim ? `
+                                <div class="grid ${gridColsClass} gap-1.5 sm:gap-2">
+                                    ${claimCardsHtml}
+                                </div>
+                                ` : `
+                                <div class="bg-slate-50 p-2.5 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                                    Acara ini tidak melibatkan tuntutan perbelanjaan.
+                                </div>
+                                `}
+                            </div>
+                        </div>
+
+                        <!-- Footer Kad -->
+                        <div class="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-slate-500">
+                                Status Tuntutan: <strong class="${needsClaim && !status.allSubmitted && daysAfter >= 1 ? 'text-rose-600' : 'text-slate-700'}">${footerStatusText}</strong>
+                            </span>
+                            ${claimActionBtn}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        // Pengendalian Muat Naik Fail Kertas Kerja
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Had maksimum 3MB
+            if (file.size > 3 * 1024 * 1024) {
+                showToast('Saiz fail melebihi had 3MB. Sila pilih fail yang lebih kecil.', 'error');
+                e.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                currentPaperworkData = {
+                    name: file.name,
+                    type: file.type,
+                    data: event.target.result
+                };
+                updatePaperworkUI(file.name);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function updatePaperworkUI(fileName) {
+            const label = document.getElementById('paperworkFileName');
+            const removeBtn = document.getElementById('removePaperworkBtn');
+            label.textContent = fileName;
+            label.classList.remove('text-slate-600');
+            label.classList.add('text-indigo-700', 'font-semibold');
+            removeBtn.classList.remove('hidden');
+        }
+
+        function clearPaperworkFile() {
+            currentPaperworkData = null;
+            const input = document.getElementById('eventPaperwork');
+            if (input) input.value = '';
+            const label = document.getElementById('paperworkFileName');
+            const removeBtn = document.getElementById('removePaperworkBtn');
+            if (label) {
+                label.textContent = 'Tiada fail dipilih';
+                label.classList.remove('text-indigo-700', 'font-semibold');
+                label.classList.add('text-slate-600');
+            }
+            if (removeBtn) removeBtn.classList.add('hidden');
+        }
+
+        function downloadPaperwork(id) {
+            const evt = events.find(e => e.id === id);
+            if (!evt || !evt.paperwork) return;
+            if (evt.paperwork.url) {
+                window.open(evt.paperwork.url, '_blank');
+                return;
+            }
+            if (evt.paperwork.data) {
+                const link = document.createElement('a');
+                link.href = evt.paperwork.data;
+                link.download = evt.paperwork.name || 'kertas_kerja';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+
+        // Mulakan aplikasi apabila halaman dimuatkan
+        window.onload = initData;
+    </script>
+</body>
+</html>
