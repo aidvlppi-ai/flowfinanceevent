@@ -66,14 +66,13 @@
                 </div>
                 <!-- Kawalan Cloud & Butang Pantas -->
                 <div class="flex items-center gap-2 shrink-0">
-                    <button onclick="openSettingsModal()" id="cloudStatusBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition" title="Tetapan Google Sheets & Google Drive">
-                        <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                        <span class="hidden md:inline" id="cloudStatusText">Simpanan Tempatan</span>
-                        <i data-lucide="cloud-cog" class="w-4 h-4 text-indigo-600"></i>
-                    </button>
+                    <div id="cloudStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs font-semibold text-emerald-700" title="Disambungkan ke Google Sheets & Google Drive">
+                        <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="hidden md:inline" id="cloudStatusText">Google Sheet Aktif</span>
+                    </div>
 
-                    <button onclick="syncFromGoogleSheet(true)" id="syncNowBtn" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 transition" title="Muat Semula Data dari Google Sheet">
-                        <i data-lucide="refresh-cw" class="w-4 h-4" id="syncIcon"></i>
+                    <button onclick="syncFromGoogleSheet(true)" id="syncNowBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition" title="Muat Semula Data dari Google Sheet">
+                        <i data-lucide="refresh-cw" class="w-4 h-4 text-indigo-600" id="syncIcon"></i>
                         <span class="hidden md:inline">Segerak</span>
                     </button>
 
@@ -305,197 +304,15 @@
         </div>
     </div>
 
-    <!-- Modal Tetapan Google Sheets & Google Drive -->
-    <div id="settingsModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-        <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden sm:my-8 max-h-[92vh] flex flex-col">
-            <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <div class="bg-emerald-100 text-emerald-700 p-2 rounded-xl">
-                        <i data-lucide="sheet" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Integrasi Google Sheets & Google Drive</h3>
-                        <p class="text-xs text-slate-500">Sambungkan sistem ini ke Google Apps Script Web App anda</p>
-                    </div>
-                </div>
-                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <div class="p-5 sm:p-6 space-y-5 overflow-y-auto text-sm">
-                <!-- Input URL Web App -->
-                <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">URL Google Apps Script Web App</label>
-                    <input type="url" id="gasWebAppUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm font-mono">
-                    <p class="text-xs text-slate-500 mt-1.5">Jika dikosongkan, data akan disimpan secara automatik di dalam pelayar (Simpanan Tempatan).</p>
-                </div>
-
-                <!-- Langkah Pemasangan -->
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">Panduan & Kod Google Apps Script</h4>
-                        <button type="button" onclick="copyAppsScriptCode()" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition">
-                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                            <span>Salin Kod Skrip</span>
-                        </button>
-                    </div>
-                    <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1.5 leading-relaxed">
-                        <li>Buka <strong>Google Sheets</strong> baru, klik menu <strong>Extensions &gt; Apps Script</strong>.</li>
-                        <li>Padam kod sedia ada, tampal (<em>paste</em>) kod di bawah dan tekan <strong>Save</strong>.</li>
-                        <li>Klik <strong>Deploy &gt; New deployment</strong> &gt; pilih jenis <strong>Web app</strong>.</li>
-                        <li>Set <em>Execute as</em>: <strong>Me</strong>, dan <em>Who has access</em>: <strong>Anyone</strong>, lalu klik <strong>Deploy</strong>.</li>
-                        <li>Salin <strong>Web app URL</strong> (berakhir dengan <code>/exec</code>) dan tampal ke dalam ruangan URL di atas.</li>
-                    </ol>
-
-                    <textarea id="appsScriptTemplate" readonly rows="8" class="w-full p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed focus:outline-none">const FOLDER_NAME = "EventFlow_Kertas_Kerja";
-
-function getOrCreateSheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName("Senarai_Acara");
-  if (!sheet) {
-    sheet = ss.insertSheet("Senarai_Acara");
-    sheet.appendRow(["ID", "Tajuk Event", "Tarikh Mula", "Tarikh Tamat", "Jamuan (RM)", "Tuntutan Balik (RM)", "Penceramah (RM)", "Jumlah (RM)", "Peringkat", "Nama Fail KK", "Pautan Google Drive", "Dicipta Pada", "Status Tuntutan JSON"]);
-    sheet.getRange("1:1").setFontWeight("bold").setBackground("#eef2ff");
-  }
-  return sheet;
-}
-
-function getOrCreateFolder() {
-  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
-  return folders.hasNext() ? folders.next() : DriveApp.createFolder(FOLDER_NAME);
-}
-
-function doGet(e) {
-  const sheet = getOrCreateSheet();
-  const rows = sheet.getDataRange().getValues();
-  const events = [];
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    if (!r[0]) continue;
-    let claimSubmitted = null;
-    if (r[12]) {
-      try { claimSubmitted = JSON.parse(String(r[12])); } catch (err) {}
-    }
-    events.push({
-      id: String(r[0]),
-      title: String(r[1]),
-      startDate: formatDateCell(r[2]),
-      endDate: formatDateCell(r[3]),
-      claims: {
-        refreshment: Number(r[4]) || 0,
-        reimbursement: Number(r[5]) || 0,
-        speaker: Number(r[6]) || 0
-      },
-      stage: Number(r[8]) || 0,
-      paperwork: r[10] ? { name: String(r[9] || "Kertas Kerja"), url: String(r[10]) } : null,
-      createdAt: r[11] ? String(r[11]) : new Date().toISOString(),
-      claimSubmitted: claimSubmitted
-    });
-  }
-  const jsonStr = JSON.stringify({ status: "success", events: events.reverse() });
-  if (e && e.parameter && e.parameter.callback) {
-    return ContentService.createTextOutput(e.parameter.callback + "(" + jsonStr + ")")
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return ContentService.createTextOutput(jsonStr)
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-function doPost(e) {
-  const rawData = e.postData ? e.postData.contents : "{}";
-  const payload = JSON.parse(rawData);
-  const sheet = getOrCreateSheet();
-  const rows = sheet.getDataRange().getValues();
-
-  if (payload.action === "delete") {
-    for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === String(payload.id)) {
-        sheet.deleteRow(i + 1);
-        break;
-      }
-    }
-    return ContentService.createTextOutput(JSON.stringify({ status: "deleted" })).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  if (payload.action === "updateStage") {
-    for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === String(payload.id)) {
-        sheet.getRange(i + 1, 9).setValue(payload.stage);
-        if (payload.claimSubmitted) {
-          sheet.getRange(i + 1, 13).setValue(JSON.stringify(payload.claimSubmitted));
-        }
-        break;
-      }
-    }
-    return ContentService.createTextOutput(JSON.stringify({ status: "updated" })).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  if (payload.action === "save") {
-    const evt = payload.event;
-    let fileUrl = evt.paperwork && evt.paperwork.url ? evt.paperwork.url : "";
-    let fileName = evt.paperwork && evt.paperwork.name ? evt.paperwork.name : "";
-
-    if (evt.paperwork && evt.paperwork.data) {
-      const folder = getOrCreateFolder();
-      const base64Data = evt.paperwork.data.split(",")[1];
-      const decoded = Utilities.base64Decode(base64Data);
-      const blob = Utilities.newBlob(decoded, evt.paperwork.type || "application/octet-stream", evt.paperwork.name);
-      const file = folder.createFile(blob);
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      fileUrl = file.getUrl();
-      fileName = file.getName();
-    }
-
-    const total = Number(evt.claims.refreshment) + Number(evt.claims.reimbursement) + Number(evt.claims.speaker);
-    const submittedJson = evt.claimSubmitted ? JSON.stringify(evt.claimSubmitted) : "";
-    const rowValues = [
-      evt.id, evt.title, evt.startDate, evt.endDate,
-      evt.claims.refreshment, evt.claims.reimbursement, evt.claims.speaker, total,
-      evt.stage, fileName, fileUrl, evt.createdAt, submittedJson
-    ];
-
-    let foundRow = -1;
-    for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === String(evt.id)) {
-        foundRow = i + 1;
-        break;
-      }
-    }
-
-    if (foundRow > 0) {
-      sheet.getRange(foundRow, 1, 1, rowValues.length).setValues([rowValues]);
-    } else {
-      sheet.appendRow(rowValues);
-    }
-
-    return ContentService.createTextOutput(JSON.stringify({
-      status: "success",
-      paperwork: fileUrl ? { name: fileName, url: fileUrl } : null
-    })).setMimeType(ContentService.MimeType.JSON);
-  }
-}
-
-function formatDateCell(val) {
-  if (val instanceof Date) {
-    return Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
-  }
-  return String(val).substring(0, 10);
-}</textarea>
-                </div>
-            </div>
-
-            <div class="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
-                <button type="button" onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Tutup</button>
-                <button type="button" onclick="saveCloudSettings()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Simpan & Sambung</button>
-            </div>
-        </div>
-    </div>
-
     <!-- Toast Notification Container -->
     <div id="toastContainer" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex flex-col gap-2"></div>
 
     <script>
+        // =========================================================================
+        // TETAPAN TETAP URL GOOGLE APPS SCRIPT WEB APP
+        // =========================================================================
+        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyL4J4QPCx7-h_WOY83BWkJKe-zhxVRCEyIt9md593KdtmzDFyP-fLOUz1DA3RtKM3YeA/exec";
+
         // Senarai Peringkat Perjalanan Acara
         const STAGES = [
             { id: 0, label: "Kertas Kerja Disemak", short: "Semakan KK", icon: "file-search" },
@@ -505,12 +322,20 @@ function formatDateCell(val) {
             { id: 4, label: "Tuntutan Selesai", short: "Selesai", icon: "check-circle" }
         ];
 
-        // State Aplikasi
+        // State Aplikasi (Dimuat terus dari Google Sheets)
         let events = [];
         let currentFilter = 'all';
         let currentPaperworkData = null; // Simpan maklumat fail kertas kerja sementara dalam modal
-        let gasWebAppUrl = localStorage.getItem('eventTracker_gasUrl') || '';
         let isSyncing = false;
+
+        // Semak sama ada URL tetap telah dikonfigurasi
+        function isGasConfigured() {
+            return Boolean(
+                GAS_WEB_APP_URL &&
+                GAS_WEB_APP_URL.startsWith("https://script.google.com/") &&
+                !GAS_WEB_APP_URL.includes("GANTIKAN_DENGAN_ID_WEB_APP_ANDA")
+            );
+        }
 
         // Helper format tarikh YYYY-MM-DD
         function formatDateISO(dateObj) {
@@ -553,8 +378,11 @@ function formatDateCell(val) {
 
         // Helper POST selamat ke Google Apps Script (mengelakkan preflight CORS)
         async function postToGas(payload) {
+            if (!isGasConfigured()) {
+                throw new Error('URL Google Apps Script belum ditetapkan dalam kod JavaScript (GAS_WEB_APP_URL).');
+            }
             try {
-                const res = await fetch(gasWebAppUrl, {
+                const res = await fetch(GAS_WEB_APP_URL, {
                     method: 'POST',
                     redirect: 'follow',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -563,7 +391,7 @@ function formatDateCell(val) {
                 return await res.json();
             } catch (err) {
                 // Fallback mode no-cors jika pelayar atau sandbox menyekat bacaan respons silang asal
-                await fetch(gasWebAppUrl, {
+                await fetch(GAS_WEB_APP_URL, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -573,47 +401,42 @@ function formatDateCell(val) {
             }
         }
 
-        // Inisialisasi Data (Muat dari Google Sheet jika disambung, jika tidak guna localStorage)
+        // Inisialisasi Data terus dari Google Sheet tanpa simpanan tempatan
         async function initData() {
             updateCloudStatusUI();
-            const saved = localStorage.getItem('eventTrackerData_v2');
-            if (saved) {
-                events = JSON.parse(saved);
-            } else {
-                events = [];
-                saveToStorage();
-            }
             renderAll();
 
-            if (gasWebAppUrl) {
+            if (isGasConfigured()) {
                 await syncFromGoogleSheet(false);
+            } else {
+                showToast('Sila masukkan URL Google Apps Script tetap pada pemalar GAS_WEB_APP_URL dalam kod JS.', 'error');
             }
-        }
-
-        function saveToStorage() {
-            localStorage.setItem('eventTrackerData_v2', JSON.stringify(events));
         }
 
         // Kemaskini Penunjuk Status Google Cloud di Header
         function updateCloudStatusUI() {
+            const badge = document.getElementById('cloudStatusBadge');
             const dot = document.getElementById('cloudStatusDot');
             const text = document.getElementById('cloudStatusText');
-            const syncBtn = document.getElementById('syncNowBtn');
 
-            if (gasWebAppUrl) {
+            if (isGasConfigured()) {
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs font-semibold text-emerald-700';
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
                 text.textContent = 'Google Sheet Aktif';
-                syncBtn.classList.remove('hidden');
             } else {
-                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-                text.textContent = 'Simpanan Tempatan';
-                syncBtn.classList.add('hidden');
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700';
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                text.textContent = 'URL Belum Diset';
             }
         }
 
-        // Muat Turun Senarai Acara dari Google Sheet
+        // Muat Turun Senarai Acara terus dari Google Sheet
         async function syncFromGoogleSheet(notify = true) {
-            if (!gasWebAppUrl || isSyncing) return;
+            if (!isGasConfigured()) {
+                if (notify) showToast('URL Google Apps Script belum ditetapkan dalam kod JS.', 'error');
+                return;
+            }
+            if (isSyncing) return;
             isSyncing = true;
             const syncIcon = document.getElementById('syncIcon');
             if (syncIcon) syncIcon.classList.add('animate-spin');
@@ -621,18 +444,17 @@ function formatDateCell(val) {
             try {
                 let result;
                 try {
-                    const res = await fetch(gasWebAppUrl, { redirect: 'follow' });
+                    const res = await fetch(GAS_WEB_APP_URL, { redirect: 'follow' });
                     result = await res.json();
                 } catch (fetchErr) {
                     // Gunakan JSONP jika fetch disekat oleh CORS dalam persekitaran iframe/sandbox
-                    result = await fetchGasJsonp(gasWebAppUrl);
+                    result = await fetchGasJsonp(GAS_WEB_APP_URL);
                 }
 
                 if (result && result.status === 'success' && Array.isArray(result.events)) {
                     events = result.events;
-                    saveToStorage();
                     renderAll();
-                    if (notify) showToast('Data berjaya disegerakkan dari Google Sheet!', 'success');
+                    if (notify) showToast('Data berjaya dimuatkan dari Google Sheet!', 'success');
                 } else {
                     throw new Error('Format respons tidak sah');
                 }
@@ -643,44 +465,6 @@ function formatDateCell(val) {
                 isSyncing = false;
                 if (syncIcon) syncIcon.classList.remove('animate-spin');
             }
-        }
-
-        // Kawalan Modal Tetapan Google Sheet & Drive
-        function openSettingsModal() {
-            document.getElementById('gasWebAppUrlInput').value = gasWebAppUrl;
-            document.getElementById('settingsModal').classList.remove('hidden');
-            if (typeof lucide !== 'undefined') lucide.createIcons();
-        }
-
-        function closeSettingsModal() {
-            document.getElementById('settingsModal').classList.add('hidden');
-        }
-
-        async function saveCloudSettings() {
-            const urlVal = document.getElementById('gasWebAppUrlInput').value.trim();
-            if (urlVal && !urlVal.startsWith('https://script.google.com/')) {
-                showToast('Sila masukkan URL Google Apps Script yang sah (https://script.google.com/...).', 'error');
-                return;
-            }
-            gasWebAppUrl = urlVal;
-            localStorage.setItem('eventTracker_gasUrl', gasWebAppUrl);
-            updateCloudStatusUI();
-            closeSettingsModal();
-
-            if (gasWebAppUrl) {
-                showToast('Menyambung ke Google Sheet...', 'info');
-                await syncFromGoogleSheet(true);
-            } else {
-                showToast('Beralih ke simpanan tempatan pelayar.', 'info');
-            }
-        }
-
-        function copyAppsScriptCode() {
-            const textarea = document.getElementById('appsScriptTemplate');
-            textarea.select();
-            textarea.setSelectionRange(0, 99999);
-            document.execCommand('copy');
-            showToast('Kod Google Apps Script berjaya disalin!', 'success');
         }
 
         // Format tarikh paparan mesra pengguna (Contoh: 10 Dis 2026)
@@ -771,7 +555,6 @@ function formatDateCell(val) {
                 evt.stage = 0;
             }
 
-            saveToStorage();
             renderAll();
 
             const labelMap = { refreshment: 'Jamuan', reimbursement: 'Tuntutan Balik', speaker: 'Penceramah' };
@@ -786,17 +569,16 @@ function formatDateCell(val) {
                 showToast(`Tanda penghantaran ${labelMap[claimKey]} dibatalkan.`, 'info');
             }
 
-            if (gasWebAppUrl) {
-                try {
-                    await postToGas({
-                        action: 'updateStage',
-                        id: id,
-                        stage: evt.stage,
-                        claimSubmitted: evt.claimSubmitted
-                    });
-                } catch (err) {
-                    console.warn('Gagal kemaskini status tuntutan di Google Sheet:', err);
-                }
+            try {
+                await postToGas({
+                    action: 'updateStage',
+                    id: id,
+                    stage: evt.stage,
+                    claimSubmitted: evt.claimSubmitted
+                });
+            } catch (err) {
+                console.warn('Gagal kemaskini status tuntutan di Google Sheet:', err);
+                showToast('Gagal mengemaskini ke Google Sheet: ' + err.message, 'error');
             }
         }
 
@@ -817,7 +599,6 @@ function formatDateCell(val) {
             }
 
             evt.stage = newStage;
-            saveToStorage();
             renderAll();
 
             const msg = newStage === 4
@@ -825,17 +606,16 @@ function formatDateCell(val) {
                 : 'Semua tuntutan ditandakan telah dihantar!';
             showToast(msg, 'success');
 
-            if (gasWebAppUrl) {
-                try {
-                    await postToGas({
-                        action: 'updateStage',
-                        id: id,
-                        stage: newStage,
-                        claimSubmitted: evt.claimSubmitted
-                    });
-                } catch (err) {
-                    console.warn('Gagal kemaskini status di Google Sheet:', err);
-                }
+            try {
+                await postToGas({
+                    action: 'updateStage',
+                    id: id,
+                    stage: newStage,
+                    claimSubmitted: evt.claimSubmitted
+                });
+            } catch (err) {
+                console.warn('Gagal kemaskini status di Google Sheet:', err);
+                showToast('Gagal mengemaskini ke Google Sheet: ' + err.message, 'error');
             }
         }
 
@@ -1007,17 +787,14 @@ function formatDateCell(val) {
             const btnText = document.getElementById('saveEventBtnText');
             const originalLabel = btnText.textContent;
             submitBtn.disabled = true;
-            btnText.textContent = gasWebAppUrl ? 'Menyimpan ke Cloud...' : 'Menyimpan...';
+            btnText.textContent = 'Menyimpan ke Google Sheet...';
 
             try {
-                if (gasWebAppUrl) {
-                    const res = await postToGas({ action: 'save', event: eventObj });
-                    if (res && res.paperwork && res.paperwork.url) {
-                        eventObj.paperwork = res.paperwork;
-                    } else if (eventObj.paperwork && eventObj.paperwork.data) {
-                        // Buang data base64 yang berat dari localStorage jika sudah dihantar ke Drive
-                        eventObj.paperwork = { name: eventObj.paperwork.name, url: eventObj.paperwork.url || '' };
-                    }
+                const res = await postToGas({ action: 'save', event: eventObj });
+                if (res && res.paperwork && res.paperwork.url) {
+                    eventObj.paperwork = res.paperwork;
+                } else if (eventObj.paperwork && eventObj.paperwork.data) {
+                    eventObj.paperwork = { name: eventObj.paperwork.name, url: eventObj.paperwork.url || '' };
                 }
 
                 if (existingIdx >= 0) {
@@ -1026,13 +803,12 @@ function formatDateCell(val) {
                     events.unshift(eventObj);
                 }
 
-                saveToStorage();
                 renderAll();
                 closeModal();
-                showToast(existingIdx >= 0 ? 'Rekod acara berjaya dikemas kini!' : 'Acara baru berjaya didaftarkan!', 'success');
+                showToast(existingIdx >= 0 ? 'Rekod acara berjaya dikemas kini di Google Sheet!' : 'Acara baru berjaya disimpan ke Google Sheet!', 'success');
             } catch (err) {
                 console.error(err);
-                showToast('Ralat semasa menyimpan rekod.', 'error');
+                showToast('Gagal menyimpan ke Google Sheet: ' + err.message, 'error');
             } finally {
                 submitBtn.disabled = false;
                 btnText.textContent = originalLabel;
@@ -1041,16 +817,15 @@ function formatDateCell(val) {
 
         async function deleteEvent(id) {
             events = events.filter(e => e.id !== id);
-            saveToStorage();
             renderAll();
-            showToast('Rekod acara telah dipadam.', 'info');
+            showToast('Memadam rekod dari Google Sheet...', 'info');
 
-            if (gasWebAppUrl) {
-                try {
-                    await postToGas({ action: 'delete', id });
-                } catch (err) {
-                    console.warn('Gagal memadam di Google Sheet:', err);
-                }
+            try {
+                await postToGas({ action: 'delete', id });
+                showToast('Rekod acara telah dipadam dari Google Sheet.', 'success');
+            } catch (err) {
+                console.warn('Gagal memadam di Google Sheet:', err);
+                showToast('Gagal memadam di Google Sheet: ' + err.message, 'error');
             }
         }
 
